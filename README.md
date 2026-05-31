@@ -45,4 +45,6 @@ npm start
 
 By default the bot stores counts, keyword totals, and timestamps only. It does not store message text.
 
+When `replyOnMatch` is enabled, the bot replies when a configured keyword is counted.
+
 Set `storeRecentExamples` to `true` only if everyone involved is comfortable with storing message IDs for audit/debugging.
