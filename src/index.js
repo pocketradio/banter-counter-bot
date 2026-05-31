@@ -73,6 +73,11 @@ client.on('messageCreate', async (message) => {
   }
 
   await saveStore();
+
+  if (config.replyOnMatch) {
+    const targetName = await getTargetDisplayName(message);
+    await message.reply(`${targetName} got abused! hahahahahaha`);
+  }
 });
 
 async function handleCommand(message) {
@@ -118,6 +123,18 @@ function findKeywords(normalizedContent) {
   }
 
   return [...matches];
+}
+
+async function getTargetDisplayName(message) {
+  const mentionedUser = message.mentions.users.get(config.targetUserId);
+  if (mentionedUser) return mentionedUser.username;
+
+  try {
+    const member = await message.guild.members.fetch(config.targetUserId);
+    return member.displayName;
+  } catch {
+    return config.targetAliases[0] ?? 'Target';
+  }
 }
 
 function containsWord(text, word) {
@@ -189,6 +206,7 @@ function validateConfig(value) {
   }
 
   value.commandPrefix ??= '!';
+  value.replyOnMatch ??= true;
   value.countBots ??= false;
   value.storeRecentExamples ??= false;
   value.maxRecentExamples ??= 10;

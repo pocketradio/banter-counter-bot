@@ -10,6 +10,7 @@
     "bot"
   ],
   "commandPrefix": "!",
+  "replyOnMatch": true,
   "countBots": false,
   "storeRecentExamples": false,
   "maxRecentExamples": 10
