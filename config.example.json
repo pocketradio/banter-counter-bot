@@ -1,0 +1,16 @@
+{
+  "targetUserId": "123456789012345678",
+  "targetAliases": [
+    "friendname",
+    "nickname"
+  ],
+  "abuseKeywords": [
+    "noob",
+    "clown",
+    "bot"
+  ],
+  "commandPrefix": "!",
+  "countBots": false,
+  "storeRecentExamples": false,
+  "maxRecentExamples": 10
+}
