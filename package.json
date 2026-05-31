@@ -1,0 +1,14 @@
+{
+  "name": "banter-counter-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small Discord bot that counts configured banter keywords directed at one target user.",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.7"
+  }
+}
