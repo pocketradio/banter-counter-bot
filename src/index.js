@@ -1,0 +1,216 @@
+import 'dotenv/config';
+import { Client, GatewayIntentBits, Partials } from 'discord.js';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+const configPath = path.join(rootDir, 'config.json');
+const dataDir = path.join(rootDir, 'data');
+const storePath = path.join(dataDir, 'counts.json');
+
+const token = process.env.DISCORD_TOKEN;
+
+if (!token) {
+  console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and add your bot token.');
+  process.exit(1);
+}
+
+const config = await loadConfig();
+const store = await loadStore();
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ],
+  partials: [Partials.Channel]
+});
+
+client.once('ready', () => {
+  console.log(`Logged in as ${client.user.tag}`);
+});
+
+client.on('messageCreate', async (message) => {
+  if (!config.countBots && message.author.bot) return;
+  if (!message.guild || !message.content) return;
+
+  const content = normalize(message.content);
+
+  if (content.startsWith(config.commandPrefix)) {
+    await handleCommand(message);
+    return;
+  }
+
+  const targetMatched = isTargetedMessage(message, content);
+  if (!targetMatched) return;
+
+  const matchedKeywords = findKeywords(content);
+  if (matchedKeywords.length === 0) return;
+
+  const guildId = message.guild.id;
+  const userId = message.author.id;
+  const userStats = getUserStats(guildId, userId);
+
+  userStats.total += 1;
+  userStats.lastSeenAt = new Date().toISOString();
+
+  for (const keyword of matchedKeywords) {
+    userStats.keywords[keyword] = (userStats.keywords[keyword] ?? 0) + 1;
+  }
+
+  if (config.storeRecentExamples) {
+    userStats.recentExamples.unshift({
+      at: userStats.lastSeenAt,
+      channelId: message.channel.id,
+      messageId: message.id,
+      matchedKeywords
+    });
+    userStats.recentExamples = userStats.recentExamples.slice(0, config.maxRecentExamples);
+  }
+
+  await saveStore();
+});
+
+async function handleCommand(message) {
+  const [rawCommand] = message.content
+    .slice(config.commandPrefix.length)
+    .trim()
+    .split(/\s+/);
+
+  const command = rawCommand?.toLowerCase();
+
+  if (command === 'banterstats') {
+    await message.reply(formatStats(message.guild.id));
+    return;
+  }
+
+  if (command === 'banterhelp') {
+    await message.reply(
+      [
+        '`!banterstats` shows the current count.',
+        'The bot counts messages that mention the configured target or alias and include a configured keyword.'
+      ].join('\n')
+    );
+  }
+}
+
+function isTargetedMessage(message, normalizedContent) {
+  if (message.mentions.users.has(config.targetUserId)) return true;
+
+  return config.targetAliases.some((alias) => {
+    const normalizedAlias = normalize(alias);
+    return normalizedAlias && containsWord(normalizedContent, normalizedAlias);
+  });
+}
+
+function findKeywords(normalizedContent) {
+  const matches = new Set();
+
+  for (const keyword of config.abuseKeywords) {
+    const normalizedKeyword = normalize(keyword);
+    if (normalizedKeyword && containsWord(normalizedContent, normalizedKeyword)) {
+      matches.add(normalizedKeyword);
+    }
+  }
+
+  return [...matches];
+}
+
+function containsWord(text, word) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|\\W)${escaped}(?=\\W|$)`, 'i').test(text);
+}
+
+function getUserStats(guildId, userId) {
+  store.guilds[guildId] ??= { users: {} };
+  store.guilds[guildId].users[userId] ??= {
+    total: 0,
+    keywords: {},
+    recentExamples: [],
+    lastSeenAt: null
+  };
+  return store.guilds[guildId].users[userId];
+}
+
+function formatStats(guildId) {
+  const guildStats = store.guilds[guildId];
+
+  if (!guildStats || Object.keys(guildStats.users).length === 0) {
+    return 'No banter counted yet.';
+  }
+
+  const rows = Object.entries(guildStats.users)
+    .sort(([, a], [, b]) => b.total - a.total)
+    .slice(0, 10)
+    .map(([userId, stats], index) => {
+      const topKeyword = Object.entries(stats.keywords).sort(([, a], [, b]) => b - a)[0];
+      const keywordText = topKeyword ? `, top word: ${topKeyword[0]} (${topKeyword[1]})` : '';
+      return `${index + 1}. <@${userId}>: ${stats.total}${keywordText}`;
+    });
+
+  return ['Banter count leaderboard:', ...rows].join('\n');
+}
+
+function normalize(value) {
+  return value.toLowerCase().trim();
+}
+
+async function loadConfig() {
+  try {
+    const raw = await readFile(configPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    validateConfig(parsed);
+    return parsed;
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      console.error('Missing config.json. Copy config.example.json to config.json and edit it.');
+      process.exit(1);
+    }
+
+    throw error;
+  }
+}
+
+function validateConfig(value) {
+  const requiredArrays = ['targetAliases', 'abuseKeywords'];
+
+  if (!value.targetUserId || typeof value.targetUserId !== 'string') {
+    throw new Error('config.json must include targetUserId as a string.');
+  }
+
+  for (const key of requiredArrays) {
+    if (!Array.isArray(value[key])) {
+      throw new Error(`config.json must include ${key} as an array.`);
+    }
+  }
+
+  value.commandPrefix ??= '!';
+  value.countBots ??= false;
+  value.storeRecentExamples ??= false;
+  value.maxRecentExamples ??= 10;
+}
+
+async function loadStore() {
+  await mkdir(dataDir, { recursive: true });
+
+  try {
+    const raw = await readFile(storePath, 'utf8');
+    return JSON.parse(raw);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return { guilds: {} };
+    }
+
+    throw error;
+  }
+}
+
+async function saveStore() {
+  await writeFile(storePath, JSON.stringify(store, null, 2));
+}
+
+client.login(token);
