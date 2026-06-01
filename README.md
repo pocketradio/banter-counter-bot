@@ -48,3 +48,12 @@ By default the bot stores counts, keyword totals, and timestamps only. It does n
 When `replyOnMatch` is enabled, the bot replies when a configured keyword is counted.
 
 Set `storeRecentExamples` to `true` only if everyone involved is comfortable with storing message IDs for audit/debugging.
+
+## Deploy on Render
+
+This repo includes `render.yaml` for a Render background worker. Render asks for `DISCORD_TOKEN` during setup because it is marked as a secret.
+
+1. Open Render and create a new Blueprint from the GitHub repo.
+2. Select `abhijith-anyteam/banter-counter-bot`.
+3. Enter the bot token for `DISCORD_TOKEN`.
+4. Deploy the worker.
