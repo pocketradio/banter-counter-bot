@@ -177,19 +177,60 @@ function normalize(value) {
 }
 
 async function loadConfig() {
+  const defaults = {
+    targetUserId: '',
+    targetAliases: [],
+    abuseKeywords: [],
+    commandPrefix: '!',
+    replyOnMatch: true,
+    countBots: false,
+    storeRecentExamples: false,
+    maxRecentExamples: 10
+  };
+  let fileConfig = {};
+
   try {
     const raw = await readFile(configPath, 'utf8');
-    const parsed = JSON.parse(raw);
-    validateConfig(parsed);
-    return parsed;
+    fileConfig = JSON.parse(raw);
   } catch (error) {
-    if (error.code === 'ENOENT') {
-      console.error('Missing config.json. Copy config.example.json to config.json and edit it.');
-      process.exit(1);
+    if (error.code !== 'ENOENT') {
+      throw error;
     }
 
-    throw error;
+    if (!process.env.TARGET_USER_ID) {
+      console.error('Missing config.json or TARGET_USER_ID environment variable.');
+      process.exit(1);
+    }
   }
+
+  const parsed = applyEnvironmentConfig({ ...defaults, ...fileConfig });
+  validateConfig(parsed);
+  return parsed;
+}
+
+function applyEnvironmentConfig(value) {
+  value.targetUserId = process.env.TARGET_USER_ID || value.targetUserId;
+  value.targetAliases = parseList(process.env.TARGET_ALIASES, value.targetAliases);
+  value.abuseKeywords = parseList(process.env.ABUSE_KEYWORDS, value.abuseKeywords);
+  value.commandPrefix = process.env.COMMAND_PREFIX || value.commandPrefix;
+  value.replyOnMatch = parseBoolean(process.env.REPLY_ON_MATCH, value.replyOnMatch);
+  value.countBots = parseBoolean(process.env.COUNT_BOTS, value.countBots);
+  value.storeRecentExamples = parseBoolean(process.env.STORE_RECENT_EXAMPLES, value.storeRecentExamples);
+  value.maxRecentExamples = Number.parseInt(process.env.MAX_RECENT_EXAMPLES ?? value.maxRecentExamples, 10);
+  return value;
+}
+
+function parseList(raw, fallback) {
+  if (!raw) return fallback;
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseBoolean(raw, fallback) {
+  if (raw === undefined) return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase());
 }
 
 function validateConfig(value) {
