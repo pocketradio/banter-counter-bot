@@ -49,11 +49,22 @@ When `replyOnMatch` is enabled, the bot replies when a configured keyword is cou
 
 Set `storeRecentExamples` to `true` only if everyone involved is comfortable with storing message IDs for audit/debugging.
 
-## Deploy on Render
+## Deploy on Render Free Web Service
 
-This repo includes `render.yaml` for a Render background worker. Render asks for `DISCORD_TOKEN` during setup because it is marked as a secret.
+Use a Web Service, not a Blueprint or Background Worker. Render only offers the Free instance type for web services, static sites, Postgres, and Key Value.
 
-1. Open Render and create a new Blueprint from the GitHub repo.
-2. Select `abhijith-anyteam/banter-counter-bot`.
-3. Enter the bot token for `DISCORD_TOKEN`.
-4. Deploy the worker.
+1. Open Render and create a new Web Service.
+2. Select `pocketradio/banter-counter-bot`.
+3. Set the instance type to Free.
+4. Set the build command to `npm install`.
+5. Set the start command to `npm start`.
+6. Add environment variables:
+
+```env
+DISCORD_TOKEN=your_bot_token
+TARGET_USER_ID=530814323476660234
+TARGET_ALIASES=xplozion_15
+REPLY_ON_MATCH=true
+```
+
+Render free web services spin down after idle time. Add the Render URL to a free uptime monitor if you want it to stay awake.
