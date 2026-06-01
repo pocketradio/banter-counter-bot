@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,8 @@ if (!token) {
 const config = await loadConfig();
 const store = await loadStore();
 
+startHealthServer();
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -29,6 +32,19 @@ const client = new Client({
   ],
   partials: [Partials.Channel]
 });
+
+
+function startHealthServer() {
+  const port = process.env.PORT;
+  if (!port) return;
+
+  createServer((request, response) => {
+    response.writeHead(200, { "content-type": "text/plain" });
+    response.end("Banter counter bot is running.\n");
+  }).listen(Number(port), () => {
+    console.log(`Health server listening on port ${port}`);
+  });
+}
 
 client.once('ready', () => {
   console.log(`Logged in as ${client.user.tag}`);
