@@ -1,0 +1,18 @@
+services:
+  - type: worker
+    name: banter-counter-bot
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: TARGET_USER_ID
+        value: "530814323476660234"
+      - key: TARGET_ALIASES
+        value: xplozion_15
+      - key: ABUSE_KEYWORDS
+        value: noob,clown,bot,idiot,stupid,dumb,dumbass,moron,loser,trash,garbage,bad,sucks,suck,crap,damn,hell,ass,asshole,bastard,bitch,dick,prick,shit,shitty,fuck,fucking,fucked,wtf,lame,skillissue,skill issue
+      - key: REPLY_ON_MATCH
+        value: "true"
